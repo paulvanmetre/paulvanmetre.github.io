@@ -4,7 +4,32 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Sheet Music Transposer</title>
-  <script src="https://cdn.jsdelivr.net/npm/abcjs@6.4.3/dist/abcjs-min.js"></script>
+  <script>
+    // Load ABCJS with CDN fallbacks. If one source fails, try the next.
+    (function () {
+      var sources = [
+        'https://cdn.jsdelivr.net/npm/abcjs@6.4.3/dist/abcjs-min.js',
+        'https://unpkg.com/abcjs@6.4.3/dist/abcjs-min.js',
+        'https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.3/abcjs-basic-min.js'
+      ];
+      function load(i) {
+        if (i >= sources.length) {
+          window.__abcjsFailed = true;
+          document.dispatchEvent(new Event('abcjs-failed'));
+          return;
+        }
+        var s = document.createElement('script');
+        s.src = sources[i];
+        s.onload = function () {
+          window.__abcjsReady = true;
+          document.dispatchEvent(new Event('abcjs-ready'));
+        };
+        s.onerror = function () { load(i + 1); };
+        document.head.appendChild(s);
+      }
+      load(0);
+    })();
+  </script>
   <style>
     *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 
@@ -765,6 +790,22 @@ cameraCaptureBtn.addEventListener('click', () => {
 });
 
 // ── Helpers ────────────────────────────────────────────────────────────────────
+// Resolves once ABCJS is loaded; rejects if every CDN failed.
+function ensureAbcjs() {
+  if (typeof ABCJS !== 'undefined') return Promise.resolve();
+  if (window.__abcjsFailed) {
+    return Promise.reject(new Error('The music rendering library failed to load. Check your connection and reload the page.'));
+  }
+  return new Promise((resolve, reject) => {
+    let done = false;
+    const ok   = () => { if (!done) { done = true; resolve(); } };
+    const fail = () => { if (!done) { done = true; reject(new Error('The music rendering library failed to load. Check your connection and reload the page.')); } };
+    document.addEventListener('abcjs-ready', ok,   { once: true });
+    document.addEventListener('abcjs-failed', fail, { once: true });
+    setTimeout(() => (typeof ABCJS !== 'undefined' ? ok() : fail()), 15000);
+  });
+}
+
 function showErr(msg) { transposeError.textContent = msg; transposeError.classList.add('visible'); }
 function hideErr()    { transposeError.textContent = '';  transposeError.classList.remove('visible'); }
 function setStatus(msg) { statusText.textContent = msg; statusEl.classList.add('visible'); }
@@ -855,6 +896,10 @@ function parseResponse(raw) {
 // ── Display result ─────────────────────────────────────────────────────────────
 function renderABC(abc) {
   abcOutput.innerHTML = '';
+  if (typeof ABCJS === 'undefined') {
+    abcOutput.innerHTML = `<p style="color:#f87171;font-size:0.85rem">The music rendering library couldn't load. Check your connection and reload the page.</p>`;
+    return null;
+  }
   try {
     return ABCJS.renderAbc(abcOutput, abc, {
       responsive: 'resize', scale: 1.4,
@@ -908,6 +953,7 @@ transposeBtn.addEventListener('click', async () => {
     setStatus('Analyzing and transposing…');
     const raw    = await callGemini(buildPrompt(fromKey, toKey, toKeyAbc));
     setStatus('Rendering…');
+    await ensureAbcjs();
     const parsed = parseResponse(raw);
     if (!parsed.abc_notation.trim()) throw new Error('No ABC notation returned. Try a clearer image.');
 
@@ -1073,6 +1119,10 @@ function restoreHist(id) {
 
 // ── Init ───────────────────────────────────────────────────────────────────────
 renderHistory();
+// Re-render history thumbnails once ABCJS finishes loading.
+if (typeof ABCJS === 'undefined') {
+  document.addEventListener('abcjs-ready', renderHistory, { once: true });
+}
 updateBtn();
 if (!isKeySet()) openSettings(true);
 </script>
