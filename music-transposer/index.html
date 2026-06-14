@@ -814,26 +814,66 @@ function hideStatus()   { statusEl.classList.remove('visible'); }
 // ── Prompt / API ───────────────────────────────────────────────────────────────
 function buildPrompt(fromKey, toKey, toKeyAbc) {
   const fromInstr = fromKey === 'auto'
-    ? 'Identify the key signature from the sheet music.'
+    ? 'Step 1: Identify the key signature by carefully counting the sharps or flats on the staff.'
     : `The source key is ${fromKey}.`;
-  return `You are an expert music transcriptionist. Analyze this sheet music image.
+
+  return `You are a professional music engraver with conservatory training. Analyze this sheet music image with extreme care and produce a complete, accurate transposition.
 
 ${fromInstr}
 
-Transcribe the music and transpose it to ${toKey} (ABC key: ${toKeyAbc}).
+STEP 1 — READ THE SCORE:
+- Count sharps/flats precisely to confirm the key signature
+- Note the time signature (e.g. 4/4, 3/4, 6/8)
+- Identify whether this is a grand staff (treble + bass brace, typical of piano) or single staff
+- Read EVERY note: exact pitch, exact duration, ties, dots, accidentals
 
-Output ONLY the following — no explanation, no markdown, no code fences.
-First line must be a comment with the original key, e.g.: %ORIGINAL:G major
-Then the complete ABC notation starting with X:1.
+STEP 2 — TRANSCRIBE IN ORIGINAL KEY:
+Mentally transcribe every measure accurately. For chords (multiple simultaneous notes), list ALL voices. Preserve:
+- Exact rhythmic values (quarter = 2, eighth = 1, half = 4, etc. in L:1/8 units)
+- Correct octave placement (ABC: C, = below middle C; c, = middle C; c' = above middle C)
+- Ties (note- | note continuing across barlines)
+- Dotted notes (A3/2 B/ = dotted quarter + eighth)
 
-Example output:
+STEP 3 — TRANSPOSE TO ${toKey} (ABC key: ${toKeyAbc}):
+Apply the correct interval shift to EVERY pitch. Critical rules:
+- Preserve the intervallic structure of every chord — a major triad stays a major triad, a dominant 7th stays a dominant 7th
+- Preserve voice leading — if soprano moves up a step, it still moves up a step after transposition
+- Use the key signature ${toKeyAbc}: notes that are natural in ${toKey} should NOT have redundant accidentals; only write accidentals that deviate from ${toKey}'s key signature
+- Do NOT alter rhythms, durations, barlines, repeats, or dynamics
+
+ABC NOTATION RULES:
+- Chords: [CEG] means C+E+G sounding simultaneously
+- Octaves: C,, C, C c c' c'' (each ' raises by one octave, each , lowers by one octave)
+- Middle C = C (capital); c (lowercase) is the C one octave above middle C in standard ABC
+- For grand staff piano music, use two voices:
+  V:1 clef=treble   (right hand — notes at or above middle C)
+  V:2 clef=bass     (left hand — notes below middle C)
+  Label each bar:  [V:1] notes... | [V:2] notes...
+
+OUTPUT — no explanation, no markdown, no code fences:
+First line: %ORIGINAL:<detected or specified key, e.g. G major>
+Then the full ABC notation starting at X:1.
+
+Grand staff example:
+%ORIGINAL:C major
+X:1
+T:Piece Name
+M:4/4
+L:1/8
+K:${toKeyAbc}
+V:1 clef=treble
+V:2 clef=bass
+[V:1] [EG]4 [FA]4 | [GBd]4 z4 |
+[V:2] C,4 G,4 | C,4 z4 |
+
+Single staff example (if the image shows only one staff):
 %ORIGINAL:G major
 X:1
-T:Title
+T:Piece Name
 M:3/4
 L:1/8
 K:${toKeyAbc}
-GG|A2 G2|...`;
+GA B2 AG | F4 z2 |`;
 }
 
 async function callGemini(prompt) {
@@ -901,10 +941,14 @@ function renderABC(abc) {
     return null;
   }
   try {
+    const isGrandStaff = /^V:2/m.test(abc);
     return ABCJS.renderAbc(abcOutput, abc, {
-      responsive: 'resize', scale: 1.4,
+      responsive: 'resize', scale: 1.3,
       paddingtop: 16, paddingbottom: 16, paddingright: 16, paddingleft: 16,
-      wrap: { minSpacing: 1.6, maxSpacing: 2.8, preferredMeasuresPerLine: 4 }
+      wrap: {
+        minSpacing: 1.4, maxSpacing: 2.6,
+        preferredMeasuresPerLine: isGrandStaff ? 2 : 4
+      }
     });
   } catch (e) {
     abcOutput.innerHTML = `<p style="color:#f87171;font-size:0.85rem">Render error: ${e.message}</p>`;
@@ -985,21 +1029,25 @@ async function startPlayback() {
     btnPlay.textContent = '⏳ Loading audio…';
     btnPlay.disabled = true;
 
-    const visualObj = renderABC(currentAbcStr);
+    // Render to a scratch element — avoids redrawing the visible score
+    const scratch = document.createElement('div');
+    const visualObj = ABCJS.renderAbc(scratch, currentAbcStr);
     if (!visualObj?.[0]) throw new Error('Could not prepare score for playback.');
 
     currentSynth = new ABCJS.synth.CreateSynth();
     await currentSynth.init({
       visualObj: visualObj[0],
-      options: { soundFontUrl: 'https://paulrosen.github.io/midi.js-soundfonts/abcjs/' }
+      options: {
+        soundFontUrl: 'https://paulrosen.github.io/midi.js-soundfonts/abcjs/',
+        onended: () => { if (isPlaying) stopPlayback(); }
+      }
     });
     await currentSynth.prime();
     isPlaying = true;
     btnPlay.textContent = '⏹ Stop';
     btnPlay.classList.add('playing');
     btnPlay.disabled = false;
-
-    currentSynth.start().then(() => { if (isPlaying) stopPlayback(); }).catch(() => {});
+    currentSynth.start(); // void — completion handled by onended above
   } catch (err) {
     stopPlayback();
     btnPlay.disabled = false;
