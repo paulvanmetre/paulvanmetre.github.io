@@ -836,33 +836,21 @@ function buildPrompt(fromKey, toKey, toKeyAbc) {
     ? 'Identify the key signature from the sheet music.'
     : `The source key is ${fromKey}.`;
 
-  return `You are an expert music transcriptionist with deep knowledge of music theory and ABC notation.
+  return `You are an expert music transcriptionist. Analyze this sheet music image.
 
-Analyze this sheet music image and perform the following tasks:
+${fromInstruction}
 
-1. ${fromInstruction}
-2. Transcribe ALL notes, rhythms, bar lines, repeats, and other markings into ABC notation.
-3. Transpose the entire piece to ${toKey} (ABC key: ${toKeyAbc}).
+Transcribe the music and transpose it to ${toKey} (ABC key: ${toKeyAbc}).
 
-Return your response in EXACTLY this format — no extra text, no markdown, no code fences:
+Output ONLY the ABC notation — no explanation, no markdown, no code fences. Start your response directly with X:1.
 
-DETECTED_KEY: <the key you identified, e.g. G major>
-TITLE: <the title if visible, or Unknown>
-MEASURES: <number of measures>
-ABC_START
+Example format:
 X:1
-T:<title>
-M:<time signature>
-L:<default note length, e.g. 1/8>
+T:Title
+M:3/4
+L:1/8
 K:${toKeyAbc}
-<the complete transposed music in ABC notation>
-ABC_END
-
-ABC notation rules:
-- Use standard ABC pitch letters (C D E F G A B, lowercase for higher octave)
-- Separate measures with |
-- End lines with a newline inside ABC_START...ABC_END
-- Include repeat signs if present`;
+GG|A2 G2|...`;
 }
 
 // ─── API calls ────────────────────────────────────────────────────────────────
@@ -924,22 +912,25 @@ async function callClaude(apiKey, prompt) {
 }
 
 function parseResponse(raw) {
-  const abcMatch = raw.match(/ABC_START\s*([\s\S]*?)\s*ABC_END/);
-  if (!abcMatch) {
-    // Fallback: try JSON in case an older prompt cached
-    const jsonMatch = raw.match(/\{[\s\S]*\}/);
-    if (jsonMatch) {
-      try { return JSON.parse(jsonMatch[0]); } catch {}
-    }
-    throw new Error('The AI returned an unexpected format. Please try again.');
+  // Strip markdown code fences if present
+  let cleaned = raw.trim()
+    .replace(/^```[a-z]*\n?/i, '')
+    .replace(/\n?```$/,        '');
+
+  // Find where ABC notation starts (X: header)
+  const xIdx = cleaned.search(/^X:/m);
+  if (xIdx !== -1) cleaned = cleaned.slice(xIdx).trim();
+
+  if (!cleaned.startsWith('X:')) {
+    throw new Error('The AI did not return ABC notation. Try again — if it keeps failing, the image may be too complex for the selected model.');
   }
 
-  const abc = abcMatch[1].trim();
-  const detectedKey = (raw.match(/DETECTED_KEY:\s*(.+)/) || [])[1]?.trim() || '';
-  const title       = (raw.match(/TITLE:\s*(.+)/)        || [])[1]?.trim() || 'Unknown';
-  const measures    = parseInt((raw.match(/MEASURES:\s*(\d+)/) || [])[1] || '0');
+  // Pull metadata from ABC headers
+  const title      = (cleaned.match(/^T:(.+)/m)  || [])[1]?.trim() || 'Unknown';
+  const keyField   = (cleaned.match(/^K:(.+)/m)  || [])[1]?.trim() || '';
+  const measures   = (cleaned.match(/\|/g) || []).length;
 
-  return { detected_key: detectedKey, title, measures_count: measures, abc_notation: abc };
+  return { detected_key: keyField, title, measures_count: measures, abc_notation: cleaned };
 }
 
 // ─── Transpose ────────────────────────────────────────────────────────────────
