@@ -798,31 +798,45 @@ GG|A2 G2|...`;
 async function callGemini(prompt) {
   const key = localStorage.getItem(KEY_LS) || '';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent?key=${key}`;
-
-  const res = await fetch(url, {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({
-      contents: [{ parts: [
-        { inline_data: { mime_type: imageMimeType, data: imageBase64 } },
-        { text: prompt }
-      ]}],
-      generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } }
-    })
+  const body = JSON.stringify({
+    contents: [{ parts: [
+      { inline_data: { mime_type: imageMimeType, data: imageBase64 } },
+      { text: prompt }
+    ]}],
+    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } }
   });
 
-  if (!res.ok) {
-    const err = await res.json().catch(() => ({}));
-    throw new Error(err.error?.message || `Gemini API error ${res.status}`);
+  const RETRIES = 3;
+  const DELAYS  = [2000, 5000, 10000];
+
+  for (let attempt = 0; attempt <= RETRIES; attempt++) {
+    const res = await fetch(url, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body });
+
+    if (res.status === 503 || res.status === 429) {
+      if (attempt < RETRIES) {
+        const label = res.status === 503 ? 'Service busy' : 'Rate limit hit';
+        setStatus(`${label} — retrying in ${DELAYS[attempt] / 1000}s… (attempt ${attempt + 1}/${RETRIES})`);
+        await new Promise(r => setTimeout(r, DELAYS[attempt]));
+        continue;
+      }
+    }
+
+    if (!res.ok) {
+      const err = await res.json().catch(() => ({}));
+      throw new Error(err.error?.message || `Gemini API error ${res.status}`);
+    }
+
+    const data = await res.json();
+    const candidate = data.candidates?.[0];
+    const text = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join('') || '';
+    if (!text) {
+      const reason = candidate?.finishReason || 'unknown';
+      throw new Error(`Model returned an empty response (reason: ${reason}). Please try again.`);
+    }
+    return text;
   }
-  const data = await res.json();
-  const candidate = data.candidates?.[0];
-  const text = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join('') || '';
-  if (!text) {
-    const reason = candidate?.finishReason || 'unknown';
-    throw new Error(`Model returned an empty response (reason: ${reason}). Please try again.`);
-  }
-  return text;
+
+  throw new Error('Gemini is temporarily unavailable. Please wait a moment and try again.');
 }
 
 function parseResponse(raw) {
