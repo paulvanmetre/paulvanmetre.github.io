@@ -825,8 +825,11 @@ function buildPrompt(fromKey) {
 READ THE SCORE CAREFULLY:
 - ${fromInstr}
 - Determine the time signature (e.g. 4/4, 3/4, 6/8).
-- Decide if this is a grand staff (treble + bass brace, typical of piano) or a single staff.
+- Decide if this is a grand staff (treble + bass brace, typical of piano), or a single-staff lead sheet (jazz/pop — melody only, chord symbols above).
+- For a LEAD SHEET: there is only ONE melody line. Chord symbols (like Cmaj7, G-7, D7) appear above the staff — include them as ABC chord annotations ("Cmaj7" etc.) on the beat where they change. Do NOT invent bass notes or harmonics.
 - Read EVERY note precisely: exact pitch, exact octave, exact duration, ties, dots, accidentals, rests.
+- In handwritten jazz notation, beamed eighth notes, ties, and triplets are common. Read the stems and beams carefully to determine rhythm.
+- Chord symbol conventions: use flat spellings (Bb, Eb, Ab, Db, Gb) not sharp equivalents (A#, D#, G#, C#, F#). Use "-7" for minor seventh (e.g. G-7), "maj7" for major seventh, "7" for dominant seventh.
 
 TRANSCRIBE accurately, preserving:
 - Rhythmic values (with L:1/8 → eighth=1, quarter=2, dotted-quarter=3, half=4, whole=8).
@@ -861,14 +864,15 @@ V:2 clef=bass
 [V:1] [EG]4 [FA]4 | [Gc]4 z4 |
 [V:2] C,4 G,,4 | C,4 z4 |
 
-Single staff example:
-%ORIGINAL:G major
+Single staff (lead sheet) example:
+%ORIGINAL:C major
 X:1
 T:Piece Name
-M:3/4
+M:4/4
 L:1/8
-K:G
-GA B2 AG | F4 z2 |`;
+Q:1/4=180
+K:C
+"Cmaj7"E2 G2 E2 D2 | "G-7"D4 "C7"C4 | "Fmaj7"F2 A2 F2 E2 | "Bb7"D8 |`;
 }
 
 async function callGemini(prompt) {
@@ -879,9 +883,8 @@ async function callGemini(prompt) {
       { inline_data: { mime_type: imageMimeType, data: imageBase64 } },
       { text: prompt }
     ]}],
-    // Allow 1024 thinking tokens so the model can reason about complex images.
-    // thinkingBudget:0 was causing failures on dense multi-system pages.
-    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 1024 } }
+    // Allow 2048 thinking tokens — needed for handwritten/complex images.
+    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 2048 } }
   });
 
   const RETRIES = 3;
@@ -979,6 +982,15 @@ function transposeAbc(abc, semitones) {
   }
 }
 
+// Jazz always spells these as flats, never sharps.
+// Fix chord symbol enharmonics in the ABC string (inside "quoted" chord annotations).
+const ENHARMONIC_SHARP_TO_FLAT = { 'A#': 'Bb', 'D#': 'Eb', 'G#': 'Ab', 'C#': 'Db', 'B#': 'C', 'E#': 'F' };
+function fixChordEnharmonics(abc) {
+  return abc.replace(/"[^"]+"/g, sym =>
+    sym.replace(/[A-G]#/g, m => ENHARMONIC_SHARP_TO_FLAT[m] || m)
+  );
+}
+
 // ── Display result ─────────────────────────────────────────────────────────────
 function renderABC(abc) {
   abcOutput.innerHTML = '';
@@ -1051,7 +1063,7 @@ transposeBtn.addEventListener('click', async () => {
     const sourceKey = abcSourceKey(parsed.abc_notation)
                       || keyToAbc[parsed.detected_key] || parsed.detected_key;
     const semis = computeSemitones(sourceKey, toKeyAbc);
-    const transposedAbc = transposeAbc(parsed.abc_notation, semis);
+    const transposedAbc = fixChordEnharmonics(transposeAbc(parsed.abc_notation, semis));
 
     displayResult({ abcNotation: transposedAbc, toKey, detectedKey: parsed.detected_key, title: parsed.title });
     addToHistory(fromKey, toKey, transposedAbc, parsed.title);
