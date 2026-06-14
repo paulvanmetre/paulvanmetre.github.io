@@ -601,24 +601,25 @@
 
     <div id="detection-info"></div>
 
-    <div class="results-grid" style="margin-top:16px">
-      <div class="results-panel">
-        <div class="results-panel-header">
-          <span>Original</span>
-          <span class="key-badge" id="original-key-badge">–</span>
-        </div>
-        <div class="results-panel-body">
-          <img id="original-thumb" src="" alt="Original sheet music" />
-        </div>
+    <!-- Original thumbnail strip -->
+    <div class="results-panel" style="margin-top:16px">
+      <div class="results-panel-header">
+        <span>Original</span>
+        <span class="key-badge" id="original-key-badge">–</span>
       </div>
-      <div class="results-panel">
-        <div class="results-panel-header">
-          <span>Transposed</span>
-          <span class="key-badge" id="transposed-key-badge">–</span>
-        </div>
-        <div class="results-panel-body">
-          <div id="abc-output"></div>
-        </div>
+      <div class="results-panel-body" style="padding:12px">
+        <img id="original-thumb" src="" alt="Original sheet music" style="max-height:220px;width:auto;max-width:100%;border-radius:6px;display:block;margin:0 auto" />
+      </div>
+    </div>
+
+    <!-- Transposed notation — full width -->
+    <div class="results-panel" style="margin-top:16px">
+      <div class="results-panel-header">
+        <span>Transposed</span>
+        <span class="key-badge" id="transposed-key-badge">–</span>
+      </div>
+      <div class="results-panel-body" style="padding:16px">
+        <div id="abc-output"></div>
       </div>
     </div>
 
@@ -1000,7 +1001,15 @@ transposeBtn.addEventListener('click', async () => {
 
     abcOutput.innerHTML = '';
     try {
-      ABCJS.renderAbc(abcOutput, abcStr, { responsive: 'resize', staffwidth: 400, scale: 0.95, paddingright: 0, paddingtop: 10 });
+      ABCJS.renderAbc(abcOutput, abcStr, {
+        responsive: 'resize',
+        scale: 1.4,
+        paddingtop: 16,
+        paddingbottom: 16,
+        paddingright: 16,
+        paddingleft: 16,
+        wrap: { minSpacing: 1.6, maxSpacing: 2.8, preferredMeasuresPerLine: 4 }
+      });
     } catch (renderErr) {
       abcOutput.innerHTML = `<p style="color:#f87171;font-size:0.85rem">Render error: ${renderErr.message}<br>ABC text shown below.</p>`;
     }
