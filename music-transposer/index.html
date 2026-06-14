@@ -590,7 +590,7 @@
 
         <div class="action-toolbar">
           <button class="tbtn" id="btn-play" disabled>▶ Play</button>
-          <button class="tbtn" id="btn-download" disabled>⬇ Download .abc</button>
+          <button class="tbtn" id="btn-download" disabled>⬇ Download PNG</button>
           <button class="tbtn" id="btn-print" disabled>🖨 Print</button>
           <button class="tbtn" id="btn-copy">Copy ABC</button>
         </div>
@@ -1057,17 +1057,70 @@ async function startPlayback() {
 
 btnPlay.addEventListener('click', () => { isPlaying ? stopPlayback() : startPlayback(); });
 
-// ── Download ───────────────────────────────────────────────────────────────────
-btnDownload.addEventListener('click', () => {
+// ── Download (PNG image of the rendered score) ──────────────────────────────────
+function downloadName() {
+  return ((currentAbcStr.match(/^T:(.+)/m) || [])[1]?.trim()
+    .replace(/[^a-z0-9\-_ ]/gi, '') || 'transposed').replace(/\s+/g, '_');
+}
+
+btnDownload.addEventListener('click', async () => {
   if (!currentAbcStr) return;
-  const name = (currentAbcStr.match(/^T:(.+)/m) || [])[1]?.trim()
-    .replace(/[^a-z0-9\-_ ]/gi, '') || 'transposed';
-  const a = Object.assign(document.createElement('a'), {
-    href: URL.createObjectURL(new Blob([currentAbcStr], { type: 'text/plain' })),
-    download: name.replace(/\s+/g, '_') + '.abc'
-  });
-  a.click();
-  URL.revokeObjectURL(a.href);
+
+  const svg = abcOutput.querySelector('svg');
+  if (!svg) { showErr('Nothing to download yet.'); return; }
+
+  btnDownload.disabled = true;
+  const orig = btnDownload.textContent;
+  btnDownload.textContent = '⏳ Saving…';
+
+  try {
+    // Clone the SVG, inline a white background, and serialize it.
+    const clone = svg.cloneNode(true);
+    const vbW = svg.viewBox?.baseVal?.width  || svg.clientWidth  || 1000;
+    const vbH = svg.viewBox?.baseVal?.height || svg.clientHeight || 700;
+    clone.setAttribute('width', vbW);
+    clone.setAttribute('height', vbH);
+    clone.setAttribute('xmlns', 'http://www.w3.org/2000/svg');
+    const bg = document.createElementNS('http://www.w3.org/2000/svg', 'rect');
+    bg.setAttribute('x', 0); bg.setAttribute('y', 0);
+    bg.setAttribute('width', vbW); bg.setAttribute('height', vbH);
+    bg.setAttribute('fill', '#ffffff');
+    clone.insertBefore(bg, clone.firstChild);
+
+    const svgStr = new XMLSerializer().serializeToString(clone);
+    const svgUrl = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svgStr);
+
+    const scale = 2; // 2x for crisp, print-quality output
+    const img = new Image();
+    await new Promise((resolve, reject) => {
+      img.onload = resolve;
+      img.onerror = () => reject(new Error('Could not rasterize the score.'));
+      img.src = svgUrl;
+    });
+
+    const canvas = document.createElement('canvas');
+    canvas.width  = vbW * scale;
+    canvas.height = vbH * scale;
+    const ctx = canvas.getContext('2d');
+    ctx.fillStyle = '#ffffff';
+    ctx.fillRect(0, 0, canvas.width, canvas.height);
+    ctx.drawImage(img, 0, 0, canvas.width, canvas.height);
+
+    canvas.toBlob(blob => {
+      if (!blob) { showErr('Image export failed. Try Print → Save as PDF instead.'); return; }
+      const a = Object.assign(document.createElement('a'), {
+        href: URL.createObjectURL(blob),
+        download: downloadName() + '.png'
+      });
+      a.click();
+      URL.revokeObjectURL(a.href);
+    }, 'image/png');
+  } catch (err) {
+    showErr('Download error: ' + err.message);
+  } finally {
+    btnDownload.textContent = orig;
+    btnDownload.disabled = false;
+  }
 });
 
 // ── Print ──────────────────────────────────────────────────────────────────────
