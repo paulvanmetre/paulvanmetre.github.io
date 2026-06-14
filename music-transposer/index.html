@@ -638,7 +638,8 @@ let imageBase64    = null;
 let imageMimeType  = 'image/jpeg';
 let cameraStream   = null;
 let currentAbcStr  = '';
-let currentSynth   = null;
+let timingCb       = null;
+let audioCtx       = null;
 let isPlaying      = false;
 let activeHistId   = null;
 
@@ -843,12 +844,24 @@ Apply the correct interval shift to EVERY pitch. Critical rules:
 
 ABC NOTATION RULES:
 - Chords: [CEG] means C+E+G sounding simultaneously
-- Octaves: C,, C, C c c' c'' (each ' raises by one octave, each , lowers by one octave)
-- Middle C = C (capital); c (lowercase) is the C one octave above middle C in standard ABC
-- For grand staff piano music, use two voices:
-  V:1 clef=treble   (right hand — notes at or above middle C)
-  V:2 clef=bass     (left hand — notes below middle C)
-  Label each bar:  [V:1] notes... | [V:2] notes...
+- Octaves: C,, C, C c c' c'' (each ' raises an octave, each , lowers an octave)
+- Middle C = C (capital); c (lowercase) is C one octave above middle C
+- For piano/grand staff music, use two voices:
+  V:1 clef=treble   (melody and upper harmony)
+  V:2 clef=bass     (bass line and lower accompaniment)
+  Label each bar: [V:1] notes... | [V:2] notes...
+
+STAFF DISTRIBUTION — follow this exactly:
+The split point is between G below middle C and Ab below middle C.
+
+V:1 (treble) gets ALL notes at Ab3 (ABC: _A,) and HIGHER:
+  _A,  A,  B,  C  c  c'  c''  and everything above
+
+V:2 (bass) gets ALL notes at G3 (ABC: G,) and LOWER:
+  G,  F,  E,  D,  C,  B,,  and everything below
+
+If a chord spans the split, divide it: high notes in [V:1], low notes in [V:2].
+Do NOT place high notes on the bass staff or low notes on the treble staff.
 
 OUTPUT — no explanation, no markdown, no code fences:
 First line: %ORIGINAL:<detected or specified key, e.g. G major>
@@ -1012,9 +1025,26 @@ transposeBtn.addEventListener('click', async () => {
   }
 });
 
-// ── Play ───────────────────────────────────────────────────────────────────────
+// ── Play (Web Audio oscillator synth — no external dependencies) ───────────────
+function playTone(ctx, midiNote, durationSecs) {
+  if (midiNote == null || durationSecs <= 0) return;
+  const freq = 440 * Math.pow(2, (midiNote - 69) / 12);
+  const osc  = ctx.createOscillator();
+  const env  = ctx.createGain();
+  osc.connect(env); env.connect(ctx.destination);
+  osc.type = 'triangle'; // warmer than sine, softer than square
+  osc.frequency.value = freq;
+  const t = ctx.currentTime, vol = 0.15;
+  env.gain.setValueAtTime(0, t);
+  env.gain.linearRampToValueAtTime(vol, t + 0.015);               // attack
+  env.gain.setValueAtTime(vol, t + Math.max(durationSecs - 0.08, 0.01));
+  env.gain.exponentialRampToValueAtTime(0.001, t + durationSecs); // release
+  osc.start(t); osc.stop(t + durationSecs + 0.05);
+}
+
 function stopPlayback() {
-  if (currentSynth) { try { currentSynth.stop(); } catch {} currentSynth = null; }
+  if (timingCb) { try { timingCb.stop(); } catch {} timingCb = null; }
+  if (audioCtx) { try { audioCtx.close(); } catch {} audioCtx = null; }
   isPlaying = false;
   btnPlay.textContent = '▶ Play';
   btnPlay.classList.remove('playing');
@@ -1022,32 +1052,35 @@ function stopPlayback() {
 
 async function startPlayback() {
   if (!currentAbcStr) return;
-  if (!ABCJS.synth?.supportsAudio?.()) {
-    alert('Audio playback is not supported in this browser.'); return;
+  if (!window.AudioContext && !window.webkitAudioContext) {
+    alert('Your browser does not support Web Audio. Try Chrome or Safari.'); return;
   }
   try {
-    btnPlay.textContent = '⏳ Loading audio…';
+    btnPlay.textContent = '⏳ Starting…';
     btnPlay.disabled = true;
 
-    // Render to a scratch element — avoids redrawing the visible score
-    const scratch = document.createElement('div');
-    const visualObj = ABCJS.renderAbc(scratch, currentAbcStr);
-    if (!visualObj?.[0]) throw new Error('Could not prepare score for playback.');
+    audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+    if (audioCtx.state === 'suspended') await audioCtx.resume();
 
-    currentSynth = new ABCJS.synth.CreateSynth();
-    await currentSynth.init({
-      visualObj: visualObj[0],
-      options: {
-        soundFontUrl: 'https://paulrosen.github.io/midi.js-soundfonts/abcjs/',
-        onended: () => { if (isPlaying) stopPlayback(); }
+    const scratch = document.createElement('div');
+    const visualObjs = ABCJS.renderAbc(scratch, currentAbcStr);
+    if (!visualObjs?.[0]) throw new Error('Could not parse score for playback.');
+
+    timingCb = new ABCJS.TimingCallbacks(visualObjs[0], {
+      eventCallback(event) {
+        if (!event) { if (isPlaying) stopPlayback(); return; } // null = end of piece
+        (event.pitches || []).forEach(p => {
+          if (p.midiPitch != null && event.duration > 0)
+            playTone(audioCtx, p.midiPitch, event.duration);
+        });
       }
     });
-    await currentSynth.prime();
+
     isPlaying = true;
     btnPlay.textContent = '⏹ Stop';
     btnPlay.classList.add('playing');
     btnPlay.disabled = false;
-    currentSynth.start(); // void — completion handled by onended above
+    timingCb.start();
   } catch (err) {
     stopPlayback();
     btnPlay.disabled = false;
