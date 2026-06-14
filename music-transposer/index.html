@@ -316,7 +316,7 @@
       margin-top: 12px;
     }
     .alert.visible { display: block; }
-    .alert-error { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.3); color: var(--error); }
+    .alert-error { background: rgba(248,113,113,0.12); border: 1px solid rgba(248,113,113,0.3); color: var(--error); white-space: pre-wrap; word-break: break-word; }
     .alert-info  { background: rgba(108,99,255,0.10); border: 1px solid rgba(108,99,255,0.3); color: var(--accent2); }
 
     #results { display: none; }
@@ -857,6 +857,13 @@ GG|A2 G2|...`;
 async function callGemini(apiKey, prompt) {
   const model = document.getElementById('gemini-model')?.value || 'gemini-2.0-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
+  const generationConfig = { maxOutputTokens: 8192 };
+  // 2.5 models default to "thinking", which can consume the whole token
+  // budget and leave no room for the actual answer. Turn it off.
+  if (model.startsWith('gemini-2.5')) {
+    generationConfig.thinkingConfig = { thinkingBudget: 0 };
+  }
+
   const res = await fetch(url, {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
@@ -867,7 +874,7 @@ async function callGemini(apiKey, prompt) {
           { text: prompt }
         ]
       }],
-      generationConfig: { maxOutputTokens: 4096 }
+      generationConfig
     })
   });
 
@@ -877,7 +884,20 @@ async function callGemini(apiKey, prompt) {
   }
 
   const data = await res.json();
-  return data.candidates?.[0]?.content?.parts?.[0]?.text || '';
+  const candidate = data.candidates?.[0];
+  const text = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join('') || '';
+
+  if (!text) {
+    const reason = candidate?.finishReason || 'unknown';
+    if (reason === 'MAX_TOKENS') {
+      throw new Error('Model ran out of output tokens before answering. Try gemini-2.0-flash, which is faster for this.');
+    }
+    if (reason === 'SAFETY' || reason === 'PROHIBITED_CONTENT') {
+      throw new Error('The model blocked the response (safety filter). Try a different image or model.');
+    }
+    throw new Error('The model returned an empty response (finishReason: ' + reason + '). Try a different model.');
+  }
+  return text;
 }
 
 async function callClaude(apiKey, prompt) {
@@ -922,7 +942,10 @@ function parseResponse(raw) {
   if (xIdx !== -1) cleaned = cleaned.slice(xIdx).trim();
 
   if (!cleaned.startsWith('X:')) {
-    throw new Error('The AI did not return ABC notation. Try again — if it keeps failing, the image may be too complex for the selected model.');
+    const preview = raw.trim().slice(0, 300) || '(empty)';
+    const e = new Error('The AI did not return ABC notation. It replied:\n\n' + preview);
+    e.rawResponse = raw;
+    throw e;
   }
 
   // Pull metadata from ABC headers
