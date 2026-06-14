@@ -8,9 +8,9 @@
     // Load ABCJS with CDN fallbacks. If one source fails, try the next.
     (function () {
       var sources = [
+        'vendor/abcjs-min.js',
         'https://cdn.jsdelivr.net/npm/abcjs@6.4.3/dist/abcjs-min.js',
-        'https://unpkg.com/abcjs@6.4.3/dist/abcjs-min.js',
-        'https://cdnjs.cloudflare.com/ajax/libs/abcjs/6.4.3/abcjs-basic-min.js'
+        'https://unpkg.com/abcjs@6.4.3/dist/abcjs-min.js'
       ];
       function load(i) {
         if (i >= sources.length) {
