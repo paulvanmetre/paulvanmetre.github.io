@@ -371,7 +371,11 @@
       padding: 12px;
       min-height: 120px;
       overflow-x: auto;
+      color: #000;
     }
+    #abc-output svg { color: #000; }
+    #abc-output svg text { fill: #000 !important; }
+    #abc-output svg path { fill: #000; stroke: #000; }
 
     .abc-raw-container { margin-top: 16px; }
 
@@ -492,16 +496,6 @@
     <div class="field">
       <label id="key-label" for="api-key">Gemini API Key</label>
       <input type="password" id="api-key" placeholder="AIzaSy..." autocomplete="off" spellcheck="false" />
-    </div>
-    <div class="field" id="gemini-model-field" style="margin-top:12px">
-      <label for="gemini-model">Gemini Model</label>
-      <select id="gemini-model">
-        <option value="gemini-2.5-flash">gemini-2.5-flash (newest)</option>
-        <option value="gemini-2.0-flash" selected>gemini-2.0-flash</option>
-        <option value="gemini-2.0-flash-lite">gemini-2.0-flash-lite</option>
-        <option value="gemini-1.5-flash">gemini-1.5-flash</option>
-        <option value="gemini-1.5-flash-8b">gemini-1.5-flash-8b</option>
-      </select>
     </div>
     <p class="hint" id="key-hint">
       Get a free key at <a id="key-link" href="https://aistudio.google.com/app/apikey" target="_blank" rel="noopener">aistudio.google.com</a>.
@@ -698,17 +692,14 @@ function selectProvider(p) {
   document.getElementById('btn-gemini').classList.toggle('active', p === 'gemini');
   document.getElementById('btn-claude').classList.toggle('active', p === 'claude');
 
-  const modelField = document.getElementById('gemini-model-field');
   if (p === 'gemini') {
     keyLabel.textContent = 'Gemini API Key';
     apiKeyInput.placeholder = 'AIzaSy…';
-    if (modelField) modelField.style.display = '';
     const saved = sessionStorage.getItem('gemini_key') || '';
     apiKeyInput.value = saved;
   } else {
     keyLabel.textContent = 'Anthropic API Key';
     apiKeyInput.placeholder = 'sk-ant-…';
-    if (modelField) modelField.style.display = 'none';
     const saved = sessionStorage.getItem('claude_key') || '';
     apiKeyInput.value = saved;
   }
@@ -842,9 +833,13 @@ ${fromInstruction}
 
 Transcribe the music and transpose it to ${toKey} (ABC key: ${toKeyAbc}).
 
-Output ONLY the ABC notation — no explanation, no markdown, no code fences. Start your response directly with X:1.
+Output ONLY the following — no explanation, no markdown, no code fences.
+First line: a comment stating the ORIGINAL key of the source, exactly like:
+%ORIGINAL:<original key, e.g. G major>
+Then the ABC notation starting with X:1.
 
-Example format:
+Example:
+%ORIGINAL:G major
 X:1
 T:Title
 M:3/4
@@ -855,14 +850,11 @@ GG|A2 G2|...`;
 
 // ─── API calls ────────────────────────────────────────────────────────────────
 async function callGemini(apiKey, prompt) {
-  const model = document.getElementById('gemini-model')?.value || 'gemini-2.0-flash';
+  const model = 'gemini-2.5-flash';
   const url = `https://generativelanguage.googleapis.com/v1beta/models/${model}:generateContent?key=${apiKey}`;
-  const generationConfig = { maxOutputTokens: 8192 };
-  // 2.5 models default to "thinking", which can consume the whole token
-  // budget and leave no room for the actual answer. Turn it off.
-  if (model.startsWith('gemini-2.5')) {
-    generationConfig.thinkingConfig = { thinkingBudget: 0 };
-  }
+  // 2.5 defaults to "thinking", which can consume the whole token budget
+  // and leave no room for the actual answer. Turn it off.
+  const generationConfig = { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } };
 
   const res = await fetch(url, {
     method: 'POST',
@@ -937,6 +929,9 @@ function parseResponse(raw) {
     .replace(/^```[a-z]*\n?/i, '')
     .replace(/\n?```$/,        '');
 
+  // The original (source) key is reported in a leading comment line
+  const originalKey = (cleaned.match(/%ORIGINAL:\s*(.+)/) || [])[1]?.trim() || '';
+
   // Find where ABC notation starts (X: header)
   const xIdx = cleaned.search(/^X:/m);
   if (xIdx !== -1) cleaned = cleaned.slice(xIdx).trim();
@@ -949,11 +944,10 @@ function parseResponse(raw) {
   }
 
   // Pull metadata from ABC headers
-  const title      = (cleaned.match(/^T:(.+)/m)  || [])[1]?.trim() || 'Unknown';
-  const keyField   = (cleaned.match(/^K:(.+)/m)  || [])[1]?.trim() || '';
-  const measures   = (cleaned.match(/\|/g) || []).length;
+  const title    = (cleaned.match(/^T:(.+)/m) || [])[1]?.trim() || 'Unknown';
+  const measures = (cleaned.match(/\|/g) || []).length;
 
-  return { detected_key: keyField, title, measures_count: measures, abc_notation: cleaned };
+  return { detected_key: originalKey, title, measures_count: measures, abc_notation: cleaned };
 }
 
 // ─── Transpose ────────────────────────────────────────────────────────────────
@@ -999,7 +993,7 @@ transposeBtn.addEventListener('click', async () => {
       detectionInfo.classList.add('visible');
     }
 
-    originalKeyBadge.textContent  = parsed.detected_key || (fromKey === 'auto' ? '?' : fromKey);
+    originalKeyBadge.textContent  = (fromKey !== 'auto' ? fromKey : (parsed.detected_key || '?'));
     transposedKeyBadge.textContent = toKey;
     originalThumb.src = `data:${imageMimeType};base64,${imageBase64}`;
     abcRaw.textContent = abcStr;
