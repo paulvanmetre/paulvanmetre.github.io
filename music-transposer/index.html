@@ -847,6 +847,8 @@ OUTPUT — no explanation, no markdown, no code fences:
 First line: %ORIGINAL:<the original key you read, e.g. Eb major>
 Then the complete ABC notation in that ORIGINAL key, starting at X:1.
 
+IMPORTANT: If the full page is too long, transcribe as many complete measures as you can, starting from measure 1. A partial transcription is far better than no output. Always output ABC notation — never output a text explanation in place of it.
+
 Grand staff example:
 %ORIGINAL:C major
 X:1
@@ -877,7 +879,9 @@ async function callGemini(prompt) {
       { inline_data: { mime_type: imageMimeType, data: imageBase64 } },
       { text: prompt }
     ]}],
-    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 0 } }
+    // Allow 1024 thinking tokens so the model can reason about complex images.
+    // thinkingBudget:0 was causing failures on dense multi-system pages.
+    generationConfig: { maxOutputTokens: 8192, thinkingConfig: { thinkingBudget: 1024 } }
   });
 
   const RETRIES = 3;
@@ -902,10 +906,22 @@ async function callGemini(prompt) {
 
     const data = await res.json();
     const candidate = data.candidates?.[0];
-    const text = candidate?.content?.parts?.map(p => p.text).filter(Boolean).join('') || '';
+
+    // Filter out thinking parts (thought:true / thoughtSignature) — keep only text response.
+    const parts = candidate?.content?.parts || [];
+    const text  = parts.filter(p => !p.thought && !p.thoughtSignature)
+                       .map(p => p.text).filter(Boolean).join('') || '';
+
     if (!text) {
       const reason = candidate?.finishReason || 'unknown';
-      throw new Error(`Model returned an empty response (reason: ${reason}). Please try again.`);
+      // Surface any blocked prompt feedback for debugging
+      const blocked = data.promptFeedback?.blockReason ? ` (blocked: ${data.promptFeedback.blockReason})` : '';
+      const thinkSnippet = parts.find(p => p.thought || p.thoughtSignature)?.text?.slice(0,120) || '';
+      throw new Error(
+        `Model returned no usable text (finishReason: ${reason}${blocked}).` +
+        (thinkSnippet ? `\n\nThinking snippet: ${thinkSnippet}` : '') +
+        `\n\nTry a clearer, less dense image or photograph fewer systems at once.`
+      );
     }
     return text;
   }
@@ -919,7 +935,7 @@ function parseResponse(raw) {
   const xIdx = cleaned.search(/^X:/m);
   if (xIdx !== -1) cleaned = cleaned.slice(xIdx).trim();
   if (!cleaned.startsWith('X:')) {
-    throw new Error('The AI did not return ABC notation. It replied:\n\n' + raw.trim().slice(0, 300));
+    throw new Error('The AI did not return ABC notation. It replied:\n\n' + raw.trim().slice(0, 500) + (raw.length > 500 ? '\n…' : ''));
   }
   const title    = (cleaned.match(/^T:(.+)/m) || [])[1]?.trim() || '';
   const measures = (cleaned.match(/\|/g) || []).length;
