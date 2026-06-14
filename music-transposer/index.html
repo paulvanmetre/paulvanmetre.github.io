@@ -813,59 +813,39 @@ function setStatus(msg) { statusText.textContent = msg; statusEl.classList.add('
 function hideStatus()   { statusEl.classList.remove('visible'); }
 
 // ── Prompt / API ───────────────────────────────────────────────────────────────
-function buildPrompt(fromKey, toKey, toKeyAbc) {
+// The model's ONLY job is an accurate transcription in the original key.
+// The transposition itself is done mechanically in JS (always correct).
+function buildPrompt(fromKey) {
   const fromInstr = fromKey === 'auto'
-    ? 'Step 1: Identify the key signature by carefully counting the sharps or flats on the staff.'
-    : `The source key is ${fromKey}.`;
+    ? 'Identify the key signature by carefully counting the sharps or flats on the staff.'
+    : `The source key is ${fromKey} — use it as the K: field.`;
 
-  return `You are a professional music engraver with conservatory training. Analyze this sheet music image with extreme care and produce a complete, accurate transposition.
+  return `You are a professional music engraver with conservatory training. Transcribe this sheet music image EXACTLY as written, in its ORIGINAL key. Do NOT transpose — accuracy of the original is the only goal.
 
-${fromInstr}
+READ THE SCORE CAREFULLY:
+- ${fromInstr}
+- Determine the time signature (e.g. 4/4, 3/4, 6/8).
+- Decide if this is a grand staff (treble + bass brace, typical of piano) or a single staff.
+- Read EVERY note precisely: exact pitch, exact octave, exact duration, ties, dots, accidentals, rests.
 
-STEP 1 — READ THE SCORE:
-- Count sharps/flats precisely to confirm the key signature
-- Note the time signature (e.g. 4/4, 3/4, 6/8)
-- Identify whether this is a grand staff (treble + bass brace, typical of piano) or single staff
-- Read EVERY note: exact pitch, exact duration, ties, dots, accidentals
+TRANSCRIBE accurately, preserving:
+- Rhythmic values (with L:1/8 → eighth=1, quarter=2, dotted-quarter=3, half=4, whole=8).
+- Octave placement. ABC octaves: C,, C, C c c' c''  (each ' raises an octave, each , lowers one). Middle C = C (capital); the C an octave above middle C = c (lowercase).
+- Chords: [CEG] = C, E, G sounding together. List every note of every chord.
+- Ties (note- across barlines), dotted notes (e.g. A3 B for dotted-quarter + eighth at L:1/8).
+- Barlines, repeats (|: :|), and the exact number of measures.
 
-STEP 2 — TRANSCRIBE IN ORIGINAL KEY:
-Mentally transcribe every measure accurately. For chords (multiple simultaneous notes), list ALL voices. Preserve:
-- Exact rhythmic values (quarter = 2, eighth = 1, half = 4, etc. in L:1/8 units)
-- Correct octave placement (ABC: C, = below middle C; c, = middle C; c' = above middle C)
-- Ties (note- | note continuing across barlines)
-- Dotted notes (A3/2 B/ = dotted quarter + eighth)
-
-STEP 3 — TRANSPOSE TO ${toKey} (ABC key: ${toKeyAbc}):
-Apply the correct interval shift to EVERY pitch. Critical rules:
-- Preserve the intervallic structure of every chord — a major triad stays a major triad, a dominant 7th stays a dominant 7th
-- Preserve voice leading — if soprano moves up a step, it still moves up a step after transposition
-- Use the key signature ${toKeyAbc}: notes that are natural in ${toKey} should NOT have redundant accidentals; only write accidentals that deviate from ${toKey}'s key signature
-- Do NOT alter rhythms, durations, barlines, repeats, or dynamics
-
-ABC NOTATION RULES:
-- Chords: [CEG] means C+E+G sounding simultaneously
-- Octaves: C,, C, C c c' c'' (each ' raises an octave, each , lowers an octave)
-- Middle C = C (capital); c (lowercase) is C one octave above middle C
-- For piano/grand staff music, use two voices:
-  V:1 clef=treble   (melody and upper harmony)
-  V:2 clef=bass     (bass line and lower accompaniment)
-  Label each bar: [V:1] notes... | [V:2] notes...
-
-STAFF DISTRIBUTION — follow this exactly:
-The split point is between G below middle C and Ab below middle C.
-
-V:1 (treble) gets ALL notes at Ab3 (ABC: _A,) and HIGHER:
-  _A,  A,  B,  C  c  c'  c''  and everything above
-
-V:2 (bass) gets ALL notes at G3 (ABC: G,) and LOWER:
-  G,  F,  E,  D,  C,  B,,  and everything below
-
-If a chord spans the split, divide it: high notes in [V:1], low notes in [V:2].
-Do NOT place high notes on the bass staff or low notes on the treble staff.
+ABC OCTAVE / STAFF RULES (grand staff piano):
+Use two voices and split notes by pitch at the G-below-middle-C / Ab-below-middle-C boundary:
+  V:1 clef=treble  — every note Ab3 (ABC: _A,) and HIGHER
+  V:2 clef=bass    — every note G3 (ABC: G,) and LOWER
+If a chord spans the split, put its high notes in [V:1] and its low notes in [V:2].
+Never put a high note on the bass staff or a low note on the treble staff.
+For single-staff music, use just one voice (no V: lines needed).
 
 OUTPUT — no explanation, no markdown, no code fences:
-First line: %ORIGINAL:<detected or specified key, e.g. G major>
-Then the full ABC notation starting at X:1.
+First line: %ORIGINAL:<the original key you read, e.g. Eb major>
+Then the complete ABC notation in that ORIGINAL key, starting at X:1.
 
 Grand staff example:
 %ORIGINAL:C major
@@ -873,19 +853,19 @@ X:1
 T:Piece Name
 M:4/4
 L:1/8
-K:${toKeyAbc}
+K:C
 V:1 clef=treble
 V:2 clef=bass
-[V:1] [EG]4 [FA]4 | [GBd]4 z4 |
-[V:2] C,4 G,4 | C,4 z4 |
+[V:1] [EG]4 [FA]4 | [Gc]4 z4 |
+[V:2] C,4 G,,4 | C,4 z4 |
 
-Single staff example (if the image shows only one staff):
+Single staff example:
 %ORIGINAL:G major
 X:1
 T:Piece Name
 M:3/4
 L:1/8
-K:${toKeyAbc}
+K:G
 GA B2 AG | F4 z2 |`;
 }
 
@@ -944,6 +924,43 @@ function parseResponse(raw) {
   const title    = (cleaned.match(/^T:(.+)/m) || [])[1]?.trim() || '';
   const measures = (cleaned.match(/\|/g) || []).length;
   return { detected_key: originalKey, title, measures_count: measures, abc_notation: cleaned };
+}
+
+// ── Key math & mechanical transposition ──────────────────────────────────────────
+// Tonic pitch class (C=0 … B=11); ignores trailing mode/'m'.
+function tonicPC(keyStr) {
+  const m = String(keyStr || '').trim().match(/^([A-Ga-g])([#b♯♭]?)/);
+  if (!m) return null;
+  let pc = { C:0, D:2, E:4, F:5, G:7, A:9, B:11 }[m[1].toUpperCase()];
+  if (m[2] === '#' || m[2] === '♯') pc += 1;
+  if (m[2] === 'b' || m[2] === '♭') pc -= 1;
+  return ((pc % 12) + 12) % 12;
+}
+
+// Smallest signed semitone interval from source key to target key (-5..+6).
+function computeSemitones(sourceKey, targetKey) {
+  const s = tonicPC(sourceKey), t = tonicPC(targetKey);
+  if (s == null || t == null) return 0;
+  let d = ((t - s) % 12 + 12) % 12;
+  if (d > 6) d -= 12;
+  return d;
+}
+
+// The K: field of an ABC string is the authoritative source key.
+function abcSourceKey(abc) {
+  const m = abc.match(/^K:\s*([A-Ga-g][#b♯♭]?m?)/m);
+  return m ? m[1].trim() : '';
+}
+
+// Mechanically transpose an ABC string by N semitones (always correct).
+function transposeAbc(abc, semitones) {
+  if (!semitones) return abc;
+  try {
+    const tunes = ABCJS.parseOnly(abc);
+    return ABCJS.strTranspose(abc, tunes, semitones) || abc;
+  } catch {
+    return abc;
+  }
 }
 
 // ── Display result ─────────────────────────────────────────────────────────────
@@ -1007,15 +1024,21 @@ transposeBtn.addEventListener('click', async () => {
   setStatus('Sending to Gemini…');
 
   try {
-    setStatus('Analyzing and transposing…');
-    const raw    = await callGemini(buildPrompt(fromKey, toKey, toKeyAbc));
-    setStatus('Rendering…');
+    setStatus('Reading the score…');
+    const raw    = await callGemini(buildPrompt(fromKey));
+    setStatus('Transposing…');
     await ensureAbcjs();
     const parsed = parseResponse(raw);
     if (!parsed.abc_notation.trim()) throw new Error('No ABC notation returned. Try a clearer image.');
 
-    displayResult({ abcNotation: parsed.abc_notation, toKey, detectedKey: parsed.detected_key, title: parsed.title });
-    addToHistory(fromKey, toKey, parsed.abc_notation, parsed.title);
+    // Mechanical transposition from the transcribed (original-key) score → always correct.
+    const sourceKey = abcSourceKey(parsed.abc_notation)
+                      || keyToAbc[parsed.detected_key] || parsed.detected_key;
+    const semis = computeSemitones(sourceKey, toKeyAbc);
+    const transposedAbc = transposeAbc(parsed.abc_notation, semis);
+
+    displayResult({ abcNotation: transposedAbc, toKey, detectedKey: parsed.detected_key, title: parsed.title });
+    addToHistory(fromKey, toKey, transposedAbc, parsed.title);
     resultsEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
   } catch (err) {
     showErr('Error: ' + err.message);
