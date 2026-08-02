@@ -1,0 +1,64 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Newsletter #41 – Thread Depths | DFM Partners Newsletter</title>
+<meta name="description" content="Newsletter #41 – Thread Depths">
+<link rel="stylesheet" href="../assets/css/style.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="wrap">
+        <a class="logo" href="../index.html"><span class="dfm">DFM</span> <span class="partners">PARTNERS</span></a>
+        <button class="nav-toggle" aria-label="Toggle navigation">&#9776;</button>
+        <nav class="main-nav">
+            <ul>
+            <li><a href="../index.html">Home</a></li>
+            <li><a href="../about.html">About</a></li>
+            <li><a href="../services.html">Services</a></li>
+            <li><a href="../newsletters/index.html" class="active">Newsletters</a></li>
+            <li><a href="../contact.html">Contact</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<div class="wrap">
+    <a class="back-link" href="index.html">&larr; Back to Newsletter Archive</a>
+    <div class="post-header">
+        <div class="post-meta">June 2012</div>
+        <h1>Newsletter #41 – Thread Depths</h1>
+    </div>
+</div>
+<section class="tight">
+    <div class="post-body">
+        <p>The last newsletter was about corner radii. This time we are going to talk about thread depths.</p>
+<p>We have talked about the tolerances associated with thread depths and how challenging it is to achieve a very high tolerance on the depth of threaded holes. Partly it’s because it is very hard to determine exactly where the first full thread begins, because all taps have a lead in chamfer on their tip as you can see in figure A below. In addition, with the way tapping is performed in CNC machines with synchronizing the RPM and feed rate of the spindle, it is somewhat hard for the machine to tap quickly within a high tolerance.</p>
+<figure><img src="../assets/images/taptypes.jpg" alt="Different tap types" loading="lazy"><figcaption>Different tap types</figcaption></figure>
+<p>Figure A: Taps with lead-in chamfers on the tips.</p>
+<p>It is very common to see drawings where a tapped hole dimension is left with a three decimal place value (.xxx) which means the tolerance will be determined by the title block tolerance on the drawing. For many companies this means the thread depth will have a +-.005″ tolerance. Trying to hold a thread depth to a tolerance of .005″ is very hard to do and is quite expensive. There is a good example of this in figure B, which shows a threaded hole and its corresponding title block tolerance.</p>
+<figure><img src="../assets/images/threadtolerance.jpg" alt="tight tolerance thread depth" loading="lazy"><figcaption>tight tolerance thread depth</figcaption></figure>
+<p>Figure B: Thread with a .005″ depth tolerance.</p>
+<p>If your company does not intend a .005″ depth tolerance, one option is to develop an understanding with your shop that any blind thread depth may be considered a minimum only with no breakout allowed on the opposite side. If you have a tapped through hole then this would clearly not apply, and if you put an explicit depth tolerance if you ever did intend to hold a tolerance tighter, then the rule wouldn’t apply either. With that understanding in place, the engineer won’t be spending time changing the drawing for every hole and the shop won’t beat themselves up trying to hold a tight tolerance, which you will eventually pay for in the end. Other great options are to change the hole to be two decimal places, or specify a minimum depth specifically.</p>
+<p>p.s. – Keen observers will also note two other problems with the example above. 1) The .07″ pre-drill hole shouldn’t be specified, as it dictates which type of tap (cutting vs. forming) must be used to make the parts (unintentional for sure). 2) There isn’t enough clearance between the .125 hole depth and the .107 tap depth for a normal tap to be used. Even with a bottoming tap as seen at the top of figure A, the minimum recommendation is 2x the thread pitch (1/56 x2 = .035″) for the hole depth vs. tap depth. This hole only has .018″ of clearance which will drive up costs.</p>
+    </div>
+    <div class="post-nav">
+        <a class="prev" href="corner-radii-gotchas.html">&larr; Newsletter #40 – Corner Radii Gotchas</a>
+        <a class="next" href="what-type-of-shop-is-your-shop.html">Newsletter #42 – What Type of Shop is Your Shop? &rarr;</a>
+    </div>
+</section>
+
+
+<footer class="site-footer">
+    <div class="wrap">
+        <div>&copy; 2014&ndash;2018 DFM Partners</div>
+        <ul class="footer-links">
+            <li><a href="mailto:paul@dfmpartners.com">paul@dfmpartners.com</a></li>
+            <li><a href="tel:+13605106160">+1 (360) 510-6160</a></li>
+        </ul>
+    </div>
+</footer>
+<script src="../assets/js/main.js"></script>
+</body>
+</html>
