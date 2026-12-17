@@ -323,6 +323,111 @@ blockquote.pull-quote cite {
 .post-nav .next { text-align: right; }
 .back-link { display: inline-block; margin-bottom: 24px; font-size: 0.9rem; }
 
+/* ---------- Ebook gating & product page ---------- */
+
+.book-cover {
+  aspect-ratio: 3 / 4;
+  width: 100%;
+  background: linear-gradient(160deg, var(--navy) 0%, var(--blue-dark) 100%);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 16px;
+  padding: 32px;
+  text-align: center;
+}
+.book-cover-kicker {
+  font-size: 0.8rem;
+  letter-spacing: 2px;
+  color: var(--blue);
+  font-weight: 800;
+}
+.book-cover-title {
+  font-size: 1.6rem;
+  font-weight: 800;
+  line-height: 1.25;
+}
+.book-cover-subtitle {
+  font-size: 0.85rem;
+  color: #cfd6dd;
+  line-height: 1.4;
+}
+.book-cover-author {
+  margin-top: 10px;
+  font-size: 0.8rem;
+  color: #9fb0bf;
+  text-transform: uppercase;
+  letter-spacing: 1px;
+}
+
+.lock-badge {
+  display: inline-block;
+  margin-left: 10px;
+  color: var(--blue-dark);
+  font-weight: 700;
+  font-size: 0.75rem;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.locked-panel {
+  margin-top: 28px;
+  padding: 32px;
+  text-align: center;
+  background: #eef4f9;
+  border: 1px dashed var(--blue);
+  border-radius: var(--radius);
+}
+.locked-icon { font-size: 1.6rem; margin-bottom: 6px; }
+.locked-panel h3 { margin: 0 0 8px; color: var(--navy); }
+.locked-panel p { color: var(--muted); margin: 0 0 18px; }
+
+.price-box {
+  margin-top: 24px;
+  padding: 24px;
+  background: #eef4f9;
+  border-radius: var(--radius);
+  text-align: center;
+}
+.price-box .price {
+  font-size: 2.2rem;
+  font-weight: 800;
+  color: var(--navy);
+  margin-bottom: 14px;
+}
+.price-note {
+  color: var(--muted);
+  font-size: 0.8rem;
+  margin: 10px 0 0;
+}
+
+.toc-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 28px 40px;
+}
+.toc-part h3 {
+  color: var(--navy);
+  font-size: 1rem;
+  border-bottom: 2px solid var(--border);
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+.toc-part ul {
+  margin: 0;
+  padding-left: 20px;
+  color: var(--muted);
+  font-size: 0.92rem;
+}
+.toc-part li { margin-bottom: 6px; }
+
+@media (max-width: 860px) {
+  .toc-grid { grid-template-columns: 1fr; }
+}
+
 /* ---------- Footer ---------- */
 
 .site-footer {
