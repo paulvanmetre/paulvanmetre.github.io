@@ -25,9 +25,23 @@ NAV_ITEMS = [
     ("index.html", "Home"),
     ("about.html", "About"),
     ("services.html", "Services"),
-    ("newsletters/index.html", "Newsletters"),
+    ("ebook.html", "Ebook"),
+    ("newsletters/index.html", "Resources"),
     ("contact.html", "Contact"),
 ]
+
+# These stay fully free as samples/SEO; everything else becomes a teaser
+# that points at the ebook. Adjust freely -- this is a judgment call, not
+# a technical constraint.
+FREE_SLUGS = {
+    "reeling-over-radii",
+    "wall-vs-floor-radii",
+    "a-few-things-about-material",
+    "tolerances",
+    "threaded-holes-overview",
+    "case-study-1",
+    "what-type-of-shop-is-your-shop",
+}
 
 
 def render_page(*, title, description, active, prefix, body_html, extra_head=""):
@@ -132,21 +146,40 @@ def format_date(iso_date):
     return f"{months[int(month)]} {year}"
 
 
+def render_locked_panel(prefix):
+    return f"""<div class="locked-panel">
+        <div class="locked-icon">&#128274;</div>
+        <h3>Keep reading in the DFM Partners Ebook</h3>
+        <p>This topic continues &mdash; plus dozens more just like it, organized and expanded &mdash; in the full ebook.</p>
+        <a class="btn" href="{prefix}ebook.html">Get the Ebook</a>
+    </div>"""
+
+
 def build_post_pages(posts, ordered_slugs):
     prefix = "../"
     for idx, slug in enumerate(ordered_slugs):
         post = posts[slug]
-        body_blocks = "\n".join(render_block(b, prefix) for b in clean_body(post["body"]))
+        cleaned = clean_body(post["body"])
+        is_free = slug in FREE_SLUGS
+
+        if is_free:
+            body_blocks = "\n".join(render_block(b, prefix) for b in cleaned)
+        else:
+            # Teaser: the first paragraph only, then a paywall CTA.
+            teaser = next((b for b in cleaned if b["type"] == "p"), None)
+            teaser_html = render_block(teaser, prefix) if teaser else ""
+            body_blocks = teaser_html + "\n" + render_locked_panel(prefix)
 
         prev_slug = ordered_slugs[idx - 1] if idx > 0 else None
         next_slug = ordered_slugs[idx + 1] if idx < len(ordered_slugs) - 1 else None
         prev_link = f'<a class="prev" href="{prev_slug}.html">&larr; {html.escape(posts[prev_slug]["title"])}</a>' if prev_slug else "<span></span>"
         next_link = f'<a class="next" href="{next_slug}.html">{html.escape(posts[next_slug]["title"])} &rarr;</a>' if next_slug else "<span></span>"
 
+        badge = "" if is_free else '<span class="lock-badge">&#128274; Ebook preview</span>'
         body_html = f"""<div class="wrap">
-    <a class="back-link" href="index.html">&larr; Back to Newsletter Archive</a>
+    <a class="back-link" href="index.html">&larr; Back to Resources</a>
     <div class="post-header">
-        <div class="post-meta">{format_date(post["date"])}</div>
+        <div class="post-meta">{format_date(post["date"])} {badge}</div>
         <h1>{html.escape(post["title"])}</h1>
     </div>
 </div>
@@ -161,7 +194,7 @@ def build_post_pages(posts, ordered_slugs):
 </section>
 """
         page = render_page(
-            title=f'{post["title"]} | DFM Partners Newsletter',
+            title=f'{post["title"]} | DFM Partners',
             description=post["title"],
             active="newsletters/index.html",
             prefix=prefix,
@@ -181,7 +214,8 @@ def build_archive_index(index_rows):
     years_html = []
     for year in sorted(by_year, reverse=True):
         items = "\n".join(
-            f'<li><a href="{row["slug"]}.html">{html.escape(row["title"])}</a>'
+            f'<li><a href="{row["slug"]}.html">{html.escape(row["title"])}'
+            f'{"" if row["slug"] in FREE_SLUGS else " &#128274;"}</a>'
             f'<span class="archive-date">{format_date(row["date"])}</span></li>'
             for row in by_year[year]
         )
@@ -194,19 +228,28 @@ def build_archive_index(index_rows):
 
     body_html = f"""<div class="page-header">
     <div class="wrap">
-        <h1>Newsletter Archive</h1>
-        <p>{len(index_rows)} DFM tips &amp; case studies, October 2008 &ndash; May 2017.</p>
+        <h1>Resources</h1>
+        <p>{len(FREE_SLUGS)} free samples from {len(index_rows)} DFM topics, October 2008 &ndash; May 2017. &#128274; marks a chapter that&rsquo;s in the full ebook.</p>
     </div>
 </div>
-<section>
+<section class="tight">
+    <div class="wrap">
+        <div class="cta-banner">
+            <h2>Want all {len(index_rows)}, organized into one reference?</h2>
+            <p>The DFM Partners Ebook collects every topic here into 8 parts you can actually use at your desk.</p>
+            <a class="btn outline" href="{prefix}ebook.html">See the Ebook</a>
+        </div>
+    </div>
+</section>
+<section class="tight">
     <div class="wrap">
         {"".join(years_html)}
     </div>
 </section>
 """
     page = render_page(
-        title="Newsletter Archive | DFM Partners",
-        description="Browse the full DFM Partners newsletter archive: design-for-manufacturability tips and case studies from 2008-2017.",
+        title="Resources | DFM Partners",
+        description="Free design-for-manufacturability articles and case studies from DFM Partners, plus the full DFM Ebook.",
         active="newsletters/index.html",
         prefix=prefix,
         body_html=body_html,
@@ -259,11 +302,15 @@ def build_home_page():
 <section>
     <div class="wrap">
         <div class="cta-banner">
-            <h2>Ready to cut cost out of your parts?</h2>
-            <p>Or catch up on 50+ newsletters of design-for-manufacturability tips.</p>
-            <a class="btn outline" href="{prefix}contact.html">Get in touch</a>
-            <a class="btn outline" href="{prefix}newsletters/index.html">Browse the archive</a>
+            <h2>Put 15 years of DFM tips on your desk.</h2>
+            <p>The DFM Partners Ebook organizes everything we&rsquo;ve learned into one reference your whole team can use.</p>
+            <a class="btn outline" href="{prefix}ebook.html">Get the Ebook</a>
+            <a class="btn outline" href="{prefix}contact.html">Talk to us about consulting</a>
         </div>
+        <p style="text-align:center; margin: 28px 0 0; color: var(--muted);">
+            Run a machine shop? License our client-facing DFM workshop through
+            <a href="https://dfmacademy.com">DFM Academy</a>.
+        </p>
     </div>
 </section>
 """
@@ -342,6 +389,114 @@ def build_services_page():
     )
 
 
+EBOOK_PARTS = [
+    ("Part 1 — Tolerancing & Drawings", [
+        "Tolerances", "Bilateral vs. Unilateral Tolerances", "Making Simple Drawings",
+        "Title Block Tolerances", "Title Block Tolerances Revisited",
+        "Composite Tolerances of Feature Patterns", "Undimensioned Features Revisited",
+        "Tolerancing on the Long Tail",
+    ]),
+    ("Part 2 — Geometry That Drives Cost: Radii, Walls, Floors", [
+        "Reeling over Radii", "Wall vs. Floor Radii", "Optimal Corner Radii",
+        "Corner Radii Gotchas", "Designing Thin Walls", "Designing Thin Floors",
+        "Impossible Features",
+    ]),
+    ("Part 3 — Materials & Stock", [
+        "A Few Things about Material", "Raw Material Sizes", "Aluminum Mania",
+        "Designing and Machining Plastic Parts",
+    ]),
+    ("Part 4 — Threads, Holes & Undercuts", [
+        "Threaded Holes Overview", "Threads and Plating", "OD Threads",
+        "Thread Depths", "Undercuts", "Countersinks and Chamfers",
+    ]),
+    ("Part 5 — Surface Finish, Coatings & O-Rings", [
+        "Anodizing and Chemical Conversion Coating", "Total Surface Profile",
+        "Surface Roughness", "Surface Roughness Case Study", "Machined Engraving",
+    ]),
+    ("Part 6 — How Your Part Gets Made: Machines & Cutting Tools", [
+        "Overview of CNC Machines (Part 1)", "Overview of Turning Centers",
+        "Cutting Tools Overview #1 — Milling", "Cutting Tools Overview #2 — Turning",
+        "5-Axis Machine Tool Technology",
+    ]),
+    ("Part 7 — Case Studies in Action", [
+        "Case Study #1", "Case Study #2", "Case Study #3", "Case Study #4",
+        "Flower Vase Case Study",
+    ]),
+    ("Part 8 — The Business of DFM: Process, Suppliers, Mindset", [
+        "Symbiotic Supply Chain Design Strategies", "What Type of Shop Is Your Shop?",
+        "Simplify Your Design", "What Is Your DFM Process?", "Mating Parts",
+        "Learning from Our Mistakes", "Humility in Business", "O-Rings",
+    ]),
+]
+
+
+def build_ebook_page():
+    prefix = ""
+    parts_html = []
+    for part_title, chapters in EBOOK_PARTS:
+        chapter_items = "\n".join(f"<li>{html.escape(c)}</li>" for c in chapters)
+        parts_html.append(f"""<div class="toc-part">
+    <h3>{html.escape(part_title)}</h3>
+    <ul>{chapter_items}</ul>
+</div>""")
+
+    body_html = f"""<div class="page-header">
+    <div class="wrap">
+        <h1>The DFM Partners Ebook</h1>
+        <p>15 years of design-for-manufacturability tips, organized into one reference &mdash; 8 parts, 48 chapters.</p>
+    </div>
+</div>
+
+<section>
+    <div class="wrap">
+        <div class="two-col">
+            <div class="book-cover">
+                <span class="book-cover-kicker">DFM PARTNERS</span>
+                <span class="book-cover-title">Design for Manufacturability</span>
+                <span class="book-cover-subtitle">A Machinist&rsquo;s Field Guide to Cutting Cost Before It&rsquo;s Cut Into Metal</span>
+                <span class="book-cover-author">Paul Van Metre</span>
+            </div>
+            <div class="content-block">
+                <p>Every one of these chapters started life as a monthly newsletter, road-tested on real engineering teams. This edition reorganizes them by topic &mdash; tolerancing, geometry, materials, threads, finishes, machines, case studies, and the business side of DFM &mdash; so you can find the answer you need instead of scrolling a blog archive.</p>
+                <p>One customer saved over <strong>$100,000</strong> on a single part number over two years from just a few minutes of work based on a tip like the ones inside.</p>
+                <div class="price-box">
+                    <div class="price">$29</div>
+                    <a class="btn" href="mailto:paul@dfmpartners.com?subject=Notify%20me%20when%20the%20DFM%20Ebook%20launches">Notify Me At Launch</a>
+                    <p class="price-note">Instant PDF download once the ebook ships. Pricing subject to change.</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</section>
+
+<section class="alt">
+    <div class="wrap">
+        <h2 class="section-title">Table of Contents</h2>
+        <div class="toc-grid">
+            {"".join(parts_html)}
+        </div>
+    </div>
+</section>
+
+<section>
+    <div class="wrap">
+        <div class="cta-banner">
+            <h2>Want a free preview first?</h2>
+            <p>Read full sample chapters &mdash; no email required &mdash; in the Resources section.</p>
+            <a class="btn outline" href="{prefix}newsletters/index.html">Read free samples</a>
+        </div>
+    </div>
+</section>
+"""
+    return render_page(
+        title="DFM Partners Ebook | Design for Manufacturability Reference",
+        description="The DFM Partners Ebook: 48 chapters of design-for-manufacturability tips and case studies, organized into one reference.",
+        active="ebook.html",
+        prefix=prefix,
+        body_html=body_html,
+    )
+
+
 def build_contact_page():
     prefix = ""
     body_html = f"""<div class="page-header">
@@ -357,10 +512,10 @@ def build_contact_page():
                 <p>Reach out directly to discuss a project, a workshop, or a design review.</p>
             </div>
             <div class="contact-card">
-                <h3>Free newsletter</h3>
-                <p>If your company designs machined parts, subscribe for design tips and ideas you can use today to save thousands of dollars a year. One customer saved over <strong>$100,000</strong> on a single part number over two years from just a few minutes of work based on a tip like the ones in the newsletter.</p>
-                <a class="btn" href="mailto:paul@dfmpartners.com?subject=Add%20me%20to%20the%20DFM%20newsletter">Subscribe by email</a>
-                <p style="margin-top:16px;"><a href="{prefix}newsletters/index.html">Browse the full newsletter archive &rarr;</a></p>
+                <h3>DFM Partners Ebook</h3>
+                <p>If your company designs machined parts, the ebook puts 15 years of design-for-manufacturability tips in one place. One customer saved over <strong>$100,000</strong> on a single part number over two years from just a few minutes of work based on a tip like the ones inside.</p>
+                <a class="btn" href="{prefix}ebook.html">See the Ebook</a>
+                <p style="margin-top:16px;"><a href="{prefix}newsletters/index.html">Browse free sample topics &rarr;</a></p>
             </div>
         </div>
     </div>
@@ -393,6 +548,8 @@ def main():
         f.write(build_about_page())
     with open(os.path.join(SITE_DIR, "services.html"), "w") as f:
         f.write(build_services_page())
+    with open(os.path.join(SITE_DIR, "ebook.html"), "w") as f:
+        f.write(build_ebook_page())
     with open(os.path.join(SITE_DIR, "contact.html"), "w") as f:
         f.write(build_contact_page())
 
