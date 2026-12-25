@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Request Pricing | DFM Academy</title>
+<meta name="description" content="Request pricing and licensing terms for the DFM Academy client workshop kit.">
+<link rel="stylesheet" href="assets/css/style.css">
+</head>
+<body>
+<header class="site-header">
+    <div class="wrap">
+        <a class="logo" href="index.html"><span class="dfm">DFM</span> <span class="academy">ACADEMY</span></a>
+        <button class="nav-toggle" aria-label="Toggle navigation">&#9776;</button>
+        <nav class="main-nav">
+            <ul>
+            <li><a href="index.html">Home</a></li>
+            <li><a href="request-quote.html" class="active">Request Pricing</a></li>
+            </ul>
+        </nav>
+    </div>
+</header>
+
+<div class="page-header">
+    <div class="wrap">
+        <h1>Request Pricing</h1>
+        <p>Tell us about your shop and we&rsquo;ll follow up with pricing and licensing terms.</p>
+    </div>
+</div>
+<section>
+    <div class="wrap">
+        <form class="quote-form" action="https://formspree.io/f/YOUR_FORM_ID" method="POST">
+            <label for="name">Name</label>
+            <input id="name" name="name" type="text" required>
+
+            <label for="company">Shop / Company</label>
+            <input id="company" name="company" type="text" required>
+
+            <label for="email">Email</label>
+            <input id="email" name="email" type="email" required>
+
+            <label for="phone">Phone</label>
+            <input id="phone" name="phone" type="tel">
+
+            <label for="size">Shop size (employees)</label>
+            <select id="size" name="shop_size">
+                <option value="1-10">1&ndash;10</option>
+                <option value="11-50">11&ndash;50</option>
+                <option value="51-200">51&ndash;200</option>
+                <option value="200+">200+</option>
+            </select>
+
+            <label for="message">What are you hoping to get out of this?</label>
+            <textarea id="message" name="message" placeholder="e.g. We want to run this with our top 10 accounts to strengthen the relationship..."></textarea>
+
+            <button type="submit">Send Request</button>
+        </form>
+        <p class="form-note">We&rsquo;ll reply within a couple of business days with pricing and next steps.</p>
+    </div>
+</section>
+
+
+<footer class="site-footer">
+    <div class="wrap">
+        <div>&copy; 2026 DFM Academy &mdash; a program by <a href="https://dfmpartners.com">DFM Partners</a></div>
+        <ul class="footer-links">
+            <li><a href="mailto:paul@dfmpartners.com">paul@dfmpartners.com</a></li>
+        </ul>
+    </div>
+</footer>
+<script src="assets/js/main.js"></script>
+</body>
+</html>
